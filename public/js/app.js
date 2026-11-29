@@ -20,11 +20,6 @@ const CHOOSE_BONUS_MS = 10_000;  // 첫 라운드는 제시어 고르는 시간 
 const GRACE_MS = 6_000;          // 시간 초과 후 미제출자를 자동 처리하기까지 대기
 const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ'; // 헷갈리는 I, O 제외
 const DIFF_LABEL = { easy: '하', normal: '중', hard: '상' };
-const COLORS = [
-  '#222222', '#8a8f98', '#e53935', '#fb8c00', '#fdd835', '#43a047',
-  '#29b6f6', '#1e40af', '#8e24aa', '#ec407a', '#795548', '#f6c9a0',
-];
-const AVATAR_COLORS = ['#ff7a59', '#ffb627', '#4cc9a0', '#4ea8de', '#9b7bff', '#ff6fae', '#7cb342', '#ff8f00'];
 
 const $ = (s) => document.querySelector(s);
 const $$ = (s) => [...document.querySelectorAll(s)];
@@ -34,7 +29,6 @@ const store = {
   get(k) { try { return localStorage.getItem(k); } catch { return null; } },
   set(k, v) { try { localStorage.setItem(k, v); } catch {} },
 };
-const hashColor = (id) => AVATAR_COLORS[[...String(id)].reduce((a, c) => a + c.charCodeAt(0), 0) % AVATAR_COLORS.length];
 const norm = (s) => String(s || '').replace(/[\s.,!?~'"()]/g, '').toLowerCase();
 
 // 라운드 r에서 p번째 플레이어가 맡는 스케치북 번호 (스케치북은 한 칸씩 옆으로 넘어감)
@@ -107,7 +101,7 @@ function loading(on) { $('#loading').hidden = !on; }
 const playerName = (uid) => S.players?.[uid]?.name || '(나간 친구)';
 function avatar(uid) {
   const n = playerName(uid);
-  return `<span class="avatar" style="--c:${hashColor(uid)}">${esc([...n][0] || '?')}</span>`;
+  return `<span class="avatar${uid === S.uid ? ' me' : ''}">${esc([...n][0] || '?')}</span>`;
 }
 
 /* ------------------------------------------------------------------ */
@@ -115,7 +109,7 @@ function avatar(uid) {
 /* ------------------------------------------------------------------ */
 function getName() {
   const name = $('#inp-name').value.trim();
-  if (!name) { toast('이름을 먼저 적어 주세요 ✏️'); $('#inp-name').focus(); return null; }
+  if (!name) { toast('이름을 먼저 입력해 주세요'); $('#inp-name').focus(); return null; }
   store.set('tele-name', name);
   return name;
 }
@@ -154,7 +148,7 @@ async function joinRoom(codeArg) {
   loading(true);
   try {
     const metaSnap = await get(ref(db, `rooms/${code}/meta`));
-    if (!metaSnap.exists()) { toast('그런 방이 없어요 🤔'); return; }
+    if (!metaSnap.exists()) { toast('방을 찾을 수 없어요'); return; }
     const playersSnap = await get(ref(db, `rooms/${code}/players`));
     const players = playersSnap.val() || {};
     const already = !!players[S.uid];
@@ -310,7 +304,7 @@ async function submitPage(page) {
     S.localDone = t.r;
   } catch (e) {
     console.error(e);
-    toast('전송에 실패했어요. 다시 눌러 주세요 🙏');
+    toast('전송에 실패했어요. 다시 눌러 주세요');
   } finally {
     S.submitting = false;
     render();
@@ -330,7 +324,7 @@ function submitGuess(auto = false) {
   const t = myTask();
   if (!t || t.type !== 'guess') return;
   const text = $('#inp-guess').value.trim();
-  if (!text && !auto) { toast('정답을 적어 주세요 ✏️'); $('#inp-guess').focus(); return; }
+  if (!text && !auto) { toast('정답을 입력해 주세요'); $('#inp-guess').focus(); return; }
   $('#inp-guess').blur();
   submitPage({ type: 'guess', text: text || '(모르겠어요)' });
 }
@@ -353,7 +347,7 @@ async function advance(r) {
       const next = r + 1;
       if (next >= m.totalRounds) {
         m.status = 'reveal';
-        m.reveal = { book: 0, step: 0, done: false };
+        m.reveal = null;
         m.roundEndsAt = null;
       } else {
         m.round = next;
@@ -409,7 +403,7 @@ function tick() {
   }
   const left = m.roundEndsAt - now();
   const sec = Math.max(0, Math.ceil(left / 1000));
-  els.forEach((e) => { e.textContent = `⏱ ${sec}`; e.classList.toggle('urgent', sec <= 10); });
+  els.forEach((e) => { e.textContent = `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`; e.classList.toggle('urgent', sec <= 10); });
   if (left <= 0) autoSubmit();
   if (left <= -GRACE_MS) fillMissing(m.round);
 }
@@ -417,21 +411,6 @@ function tick() {
 /* ------------------------------------------------------------------ */
 /*  결과 보기                                                           */
 /* ------------------------------------------------------------------ */
-function revealMove(dir) {
-  const m = S.meta;
-  const n = m.order.length;
-  const rv = { book: 0, step: 0, done: false, ...(m.reveal || {}) };
-  if (dir > 0) {
-    if (rv.step < n) rv.step++;
-    else if (rv.book < n - 1) { rv.book++; rv.step = 0; }
-    else rv.done = true;
-  } else {
-    if (rv.step > 0) rv.step--;
-    else if (rv.book > 0) { rv.book--; rv.step = n; }
-  }
-  update(roomRef('meta'), { reveal: rv });
-}
-
 async function playAgain() {
   loading(true);
   try {
@@ -480,8 +459,8 @@ function renderLobby() {
     <li class="${p.online === false ? 'offline' : ''}">
       ${avatar(id)}
       <span class="pname">${esc(p.name)}${id === S.uid ? ' <small>(나)</small>' : ''}</span>
-      ${id === m.hostId ? '<span class="tag">👑 방장</span>' : ''}
-      ${p.online === false ? '<span class="tag dim">연결 끊김</span>' : ''}
+      ${id === m.hostId ? '<span class="tag host">HOST</span>' : ''}
+      ${p.online === false ? '<span class="tag">연결 끊김</span>' : ''}
       ${host && id !== S.uid ? `<button class="kick" data-kick="${esc(id)}" aria-label="${esc(p.name)} 내보내기">✕</button>` : ''}
     </li>`).join('');
 
@@ -495,7 +474,7 @@ function renderLobby() {
   const enough = list.filter(([, p]) => p.online !== false).length >= MIN_PLAYERS;
   const btn = $('#btn-start');
   btn.disabled = !enough;
-  btn.textContent = enough ? `게임 시작! (난이도 ${DIFF_LABEL[st.difficulty] || '중'})` : `친구를 기다리는 중… (최소 ${MIN_PLAYERS}명)`;
+  btn.textContent = enough ? `게임 시작 · 난이도 ${DIFF_LABEL[st.difficulty] || '중'}` : `${MIN_PLAYERS}명 이상 모이면 시작할 수 있어요`;
 }
 
 function setSeg(sel, value, enabled) {
@@ -513,7 +492,7 @@ function renderPlaying() {
   if (!t) { // 게임 시작 후 들어온 관전자
     show('wait');
     $('#wait-round').textContent = '';
-    $('.screen#screen-wait .lead').textContent = '게임이 진행 중이에요. 다음 판에 함께해요!';
+    $('#wait-lead').textContent = '게임이 진행 중이에요. 다음 판에 함께해요.';
     return;
   }
   const roundLabel = `${t.r + 1} / ${t.n}`;
@@ -565,11 +544,11 @@ function renderWait(t, roundLabel) {
   const sub = S.submitted?.[t.r] || {};
   const doneCount = m.order.filter((id) => sub[id]).length;
   $('#wait-round').textContent = roundLabel;
-  $('.screen#screen-wait .lead').textContent = `다른 친구들을 기다리는 중… (${doneCount}/${t.n})`;
+  $('#wait-lead').textContent = `다른 사람을 기다리는 중 · ${doneCount}/${t.n}`;
   $('#wait-bar').style.width = `${(doneCount / t.n) * 100}%`;
   $('#wait-list').innerHTML = m.order.map((id) => `
     <li class="${sub[id] ? 'done' : ''} ${S.players[id]?.online === false ? 'offline' : ''}">
-      ${avatar(id)}<span>${esc(playerName(id))}</span><b>${sub[id] ? '✅' : (typeOf(t.r) === 'draw' ? '🎨' : '🤔')}</b>
+      ${avatar(id)}<span>${esc(playerName(id))}</span><span class="st">${sub[id] ? '완료' : (typeOf(t.r) === 'draw' ? '그리는 중' : '생각 중')}</span>
     </li>`).join('');
   $('#btn-force').hidden = !(isHost() && doneCount < t.n);
 }
@@ -578,72 +557,62 @@ function renderReveal() {
   show('reveal');
   const m = S.meta;
   const n = m.order.length;
-  const rv = { book: 0, step: 0, done: false, ...(m.reveal || {}) };
-  const host = isHost();
-  const done = !!rv.done;
-  const book = done ? (S.viewBook ?? rv.book) : rv.book;
-  const step = done ? n : rv.step;
+  // 각자 폰에서 자유롭게 보기 — 처음엔 내 스케치북부터
+  if (S.viewBook == null || S.viewBook >= n) S.viewBook = Math.max(0, m.order.indexOf(S.uid));
+  const book = S.viewBook;
 
-  // 탭
   $('#book-tabs').innerHTML = (S.books || []).map((bk, i) => `
-    <button class="book-tab ${i === book ? 'on' : ''}" data-book="${i}" ${done || host ? '' : 'disabled'}>
+    <button class="book-tab ${i === book ? 'on' : ''}" data-book="${i}">
       ${avatar(bk.owner)}<span>${esc(playerName(bk.owner))}</span>
     </button>`).join('');
   $('#book-tabs .book-tab.on')?.scrollIntoView({ inline: 'center', block: 'nearest', behavior: 'smooth' });
-  $('#reveal-pos').textContent = `📒 ${book + 1} / ${n}`;
+  $('#reveal-pos').textContent = `${book + 1} / ${n}`;
 
-  // 목록
   const pages = S.pages?.[book] || {};
-  const key = `${book}:${step}:${Object.keys(pages).length}:${Object.keys(S.players).length}`;
+  const key = `${book}:${Object.keys(pages).length}:${Object.keys(S.players).length}`;
   if (key !== S.revealKey) {
-    const grew = S.revealKey.startsWith(`${book}:`) && step > Number(S.revealKey.split(':')[1]);
+    const sameBook = S.revealKey.startsWith(`${book}:`);
     S.revealKey = key;
     const bk = S.books?.[book];
     const word = pages[0]?.word || bk?.candidates?.[0] || '?';
     let html = `
       <article class="rcard word-card">
-        <div class="rmeta">${avatar(bk?.owner)} <span><b>${esc(playerName(bk?.owner))}</b>의 제시어</span></div>
+        <div class="eyebrow">WORD</div>
         <div class="big-word">${esc(word)}</div>
+        <div class="owner">${esc(playerName(bk?.owner))}의 제시어</div>
       </article>`;
-    for (let k = 0; k < Math.min(step, n); k++) {
+    for (let k = 0; k < n; k++) {
       const pg = pages[k];
       if (!pg) continue;
+      const head = `<div class="rmeta">${avatar(pg.by)}<span><b>${esc(playerName(pg.by))}</b>의 ${pg.type === 'draw' ? '그림' : '추측'}</span><span class="step">${k + 1}</span></div>`;
       if (pg.type === 'draw') {
-        html += `
-          <article class="rcard draw-card">
-            <div class="rmeta">${avatar(pg.by)} <span><b>${esc(playerName(pg.by))}</b>의 그림</span></div>
-            ${pg.data ? `<img src="${pg.data}" alt="${esc(playerName(pg.by))}의 그림" loading="lazy" />` : '<div class="empty-drawing">그림 없음 😅</div>'}
-          </article>`;
+        html += `<article class="rcard">${head}${pg.data
+          ? `<img src="${pg.data}" alt="${esc(playerName(pg.by))}의 그림" loading="lazy" />`
+          : '<div class="empty-drawing">그림 없음</div>'}</article>`;
       } else {
-        html += `
-          <article class="rcard guess-card">
-            <div class="rmeta">${avatar(pg.by)} <span><b>${esc(playerName(pg.by))}</b>의 추측</span></div>
-            <div class="guess-text">“${esc(pg.text)}”</div>
-          </article>`;
+        html += `<article class="rcard">${head}<div class="guess-text${pg.placeholder ? ' dim' : ''}">${esc(pg.text)}</div></article>`;
       }
     }
-    if (step >= n) {
-      const lastGuess = [...Array(n).keys()].reverse().map((k) => pages[k]).find((pg) => pg?.type === 'guess' && !pg.placeholder);
-      const ok = lastGuess && norm(lastGuess.text) === norm(word);
-      html += `
-        <article class="rcard result-card ${ok ? 'ok' : ''}">
-          ${ok ? '🎉 끝까지 완벽하게 전달됐어요!' : `😂 <b>${esc(word)}</b> → <b>${esc(lastGuess?.text || '???')}</b>`}
-        </article>`;
-    }
+    const lastGuess = [...Array(n).keys()].reverse().map((k) => pages[k]).find((pg) => pg?.type === 'guess' && !pg.placeholder);
+    const ok = lastGuess && norm(lastGuess.text) === norm(word);
+    html += `
+      <article class="rcard result-card ${ok ? 'ok' : ''}">
+        <div class="eyebrow">RESULT</div>
+        ${ok ? '끝까지 정확하게 전달됐어요' : `${esc(word)} → ${esc(lastGuess?.text || '?')}`}
+      </article>`;
     $('#reveal-list').innerHTML = html;
-    const sc = $('#reveal-scroll');
-    if (grew) requestAnimationFrame(() => sc.scrollTo({ top: sc.scrollHeight, behavior: 'smooth' }));
-    else sc.scrollTop = 0;
+    if (!sameBook) $('#reveal-scroll').scrollTop = 0;
   }
 
-  // 하단 버튼
-  $('#reveal-host-ctl').hidden = !host || done;
-  $('#reveal-guest-msg').hidden = done ? false : host;
-  $('#reveal-guest-msg').textContent = done ? '스케치북 이름을 눌러 다시 볼 수 있어요 📚' : '방장이 한 장씩 넘겨요 👀';
-  $('#reveal-end-ctl').hidden = !done;
-  $('#btn-again').hidden = !host;
-  $('#btn-rev-prev').disabled = rv.book === 0 && rv.step === 0;
-  $('#btn-rev-next').textContent = rv.step < n ? '다음 ▶' : rv.book < n - 1 ? '다음 스케치북 📒' : '모두 공개 🎉';
+  $('#btn-again').hidden = !isHost();
+  $('#btn-rev-prev').disabled = n < 2;
+  $('#btn-rev-next').disabled = n < 2;
+}
+
+function viewBook(i) {
+  const n = S.meta.order.length;
+  S.viewBook = ((i % n) + n) % n;
+  doRender();
 }
 
 const joinUrl = () => {
@@ -659,19 +628,10 @@ const joinUrl = () => {
 const pad = new DrawPad($('#pad'), { onChange: () => $('#tool-undo').disabled = pad.isEmpty() });
 
 function buildToolbar() {
-  $('#palette').innerHTML = COLORS.map((c, i) =>
-    `<button class="swatch ${i === 0 ? 'on' : ''}" data-color="${c}" style="--c:${c}" aria-label="색 ${c}"></button>`).join('');
+  pad.color = '#111111';
   $$('#sizes button')[1].classList.add('on');
   $('#tool-undo').disabled = true;
 
-  $('#palette').addEventListener('click', (e) => {
-    const b = e.target.closest('[data-color]');
-    if (!b) return;
-    pad.color = b.dataset.color;
-    pad.eraser = false;
-    $('#tool-eraser').classList.remove('on');
-    $$('#palette .swatch').forEach((s) => s.classList.toggle('on', s === b));
-  });
   $('#sizes').addEventListener('click', (e) => {
     const b = e.target.closest('[data-size]');
     if (!b) return;
@@ -699,12 +659,12 @@ function bindEvents() {
   $('#btn-leave').addEventListener('click', leaveRoom);
   $('#btn-start').addEventListener('click', startGame);
   $('#btn-copy').addEventListener('click', async () => {
-    try { await navigator.clipboard.writeText(joinUrl()); toast('참여 링크를 복사했어요 📋'); }
+    try { await navigator.clipboard.writeText(joinUrl()); toast('참여 링크를 복사했어요'); }
     catch { prompt('이 링크를 복사하세요', joinUrl()); }
   });
   if (!navigator.share) $('#btn-share').hidden = true;
   $('#btn-share').addEventListener('click', () => {
-    navigator.share({ title: '그림 전달 게임', text: `참여 코드: ${S.code}`, url: joinUrl() }).catch(() => {});
+    navigator.share({ title: 'Telestration', text: `참여 코드: ${S.code}`, url: joinUrl() }).catch(() => {});
   });
   $('#lobby-players').addEventListener('click', (e) => {
     const b = e.target.closest('[data-kick]');
@@ -729,17 +689,14 @@ function bindEvents() {
   $('#btn-draw-done').addEventListener('click', () => submitDraw(false));
   $('#guess-form').addEventListener('submit', (e) => { e.preventDefault(); submitGuess(false); });
   $('#btn-force').addEventListener('click', () => {
-    if (confirm('아직 제출하지 않은 친구는 빈 칸으로 넘어가요. 진행할까요?')) { S.filling = null; fillMissing(S.meta.round); }
+    if (confirm('아직 제출하지 않은 사람은 빈 칸으로 넘어가요. 진행할까요?')) { S.filling = null; fillMissing(S.meta.round); }
   });
 
-  $('#btn-rev-next').addEventListener('click', () => revealMove(1));
-  $('#btn-rev-prev').addEventListener('click', () => revealMove(-1));
+  $('#btn-rev-next').addEventListener('click', () => viewBook(S.viewBook + 1));
+  $('#btn-rev-prev').addEventListener('click', () => viewBook(S.viewBook - 1));
   $('#book-tabs').addEventListener('click', (e) => {
     const b = e.target.closest('[data-book]');
-    if (!b) return;
-    const i = Number(b.dataset.book);
-    if (S.meta.reveal?.done) { S.viewBook = i; doRender(); }
-    else if (isHost()) update(roomRef('meta'), { reveal: { book: i, step: 0, done: false } });
+    if (b) viewBook(Number(b.dataset.book));
   });
   $('#btn-again').addEventListener('click', playAgain);
   $('#btn-home').addEventListener('click', leaveRoom);

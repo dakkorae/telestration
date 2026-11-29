@@ -11,7 +11,7 @@ export class DrawPad {
     this.strokes = [];
     this.cur = null;
     this.pointerId = null;
-    this.color = '#222222';
+    this.color = '#111111';
     this.size = 10;
     this.eraser = false;
     this.locked = false;

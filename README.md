@@ -1,10 +1,13 @@
-# 🎨 그림 전달 게임 (텔레스트레이션 스타일 모바일 웹앱)
+# Telestration
+
+텔레스트레이션 방식의 모바일 그림 전달 게임 웹앱
 
 호스트 기기로 방을 만들고, 친구들이 각자 휴대폰·태블릿·크롬북으로 **참여 코드나 QR**로 들어와
 **그리기 → 맞히기 → 그리기…**를 이어가는 파티 게임입니다. 모든 차례가 끝나면 스케치북마다
 제시어가 어떻게 변해 갔는지 한 장씩 공개합니다.
 
-- 🌐 **바로 플레이: https://telestration-47405.web.app**
+- **바로 플레이: https://telestration-47405.web.app**
+- 디자인: 무채색 모던 톤(마헤 · 라이어 게임과 같은 계열), 나눔고딕, 기기 설정에 따른 다크 모드
 - Firebase 프로젝트: `telestration-47405` (Realtime Database: `asia-southeast1` 싱가포르)
 - 빌드 도구 없음: 순수 HTML/CSS/JS(ES 모듈), Firebase JS SDK는 CDN 사용
 - 다시 배포: `firebase deploy --only database,hosting`
@@ -15,9 +18,9 @@
 1. **방 만들기**: 호스트가 이름 입력 후 「새 방 만들기」 → 4글자 참여 코드 + QR 표시
 2. **참여**: 참가자는 QR을 찍거나 코드를 입력 (3~12명)
 3. **설정**: 호스트가 난이도(하/중/상), 그리기·맞히기 제한 시간 선택 후 시작
-4. **1라운드**: 각자 제시어 3개 중 하나를 골라 그림
+4. **1라운드**: 각자 제시어 3개 중 하나를 골라 검정 펜으로 그림 (굵기 3단계, 지우개, 되돌리기)
 5. **다음 라운드**: 스케치북이 옆 사람에게 넘어감 → 앞 사람 그림을 보고 정답 쓰기 → 다음 사람은 그 글을 보고 그리기… (인원 수만큼 반복)
-6. **결과 공개**: 호스트가 한 장씩 넘기면 모든 기기에 동시에 표시, 끝나면 스케치북을 자유롭게 다시 보기
+6. **결과 보기**: 각자 자기 폰에서 내 스케치북부터 열리고, 다른 참가자의 제시어와 그림·추측 과정도 탭이나 이전/다음으로 자유롭게 확인
 7. **한 판 더**: 같은 방, 같은 멤버로 바로 재시작 (방금 나온 제시어는 다시 나오지 않음)
 
 ### 예외 처리
@@ -34,8 +37,8 @@ public/
   index.html            화면(홈, 대기실, 제시어 고르기, 그리기, 맞히기, 기다리기, 결과)
   css/style.css         반응형 스타일
   js/app.js             게임 로직 + Firebase 연동
-  js/drawpad.js         터치/펜/마우스 그림판 (되돌리기, 지우개, 굵기, 12색)
-  js/words.js           제시어 900개 (하/중/상 각 300개)
+  js/drawpad.js         터치/펜/마우스 그림판 (검정 펜, 굵기, 지우개, 되돌리기)
+  js/words.js           제시어 900개 (하/중/상 각 300개, 모두 명사 하나)
   js/firebase-config.js Firebase 설정 (직접 입력)
 database.rules.json     Realtime Database 보안 규칙
 firebase.json           Hosting / 규칙 / 에뮬레이터 설정
@@ -74,7 +77,7 @@ firebase emulators:start --project demo-telestration
 
 ```
 rooms/{CODE}/
-  meta        { hostId, status: lobby|playing|reveal, settings, order[], round, totalRounds, roundEndsAt, reveal }
+  meta        { hostId, status: lobby|playing|reveal, settings, order[], round, totalRounds, roundEndsAt }
   players/{uid}   { name, joinedAt, online }
   books[i]        { owner, candidates[3] }          스케치북 i = order[i]의 것
   pages/{i}/{r}   { type: draw|guess, by, data(JPEG dataURL) | text, word?, placeholder? }
@@ -88,7 +91,7 @@ rooms/{CODE}/
 
 | 기기 | 레이아웃 |
 |---|---|
-| 폰 세로 | 그림판 위, 팔레트(6×2)·도구 아래 |
+| 폰 세로 | 그림판 위, 도구 아래 |
 | 폰 가로 | 그림판 왼쪽, 압축된 도구 오른쪽 |
 | 태블릿·크롬북 가로 / 펼친 폴더블 | 그림판 + 세로 도구 막대, 결과는 여러 열 카드 |
 | 접힌 폴더블(좁은 화면) | 폰 세로와 동일, 작은 글자/간격 |
