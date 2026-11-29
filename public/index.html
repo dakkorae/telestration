@@ -1,0 +1,226 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content" />
+  <meta name="theme-color" content="#ffcf4a" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <title>그림 전달 게임</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎨</text></svg>" />
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Jua&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="css/style.css" />
+  <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js" defer></script>
+</head>
+<body>
+  <div id="app">
+
+    <!-- ===== 홈 ===== -->
+    <section class="screen" id="screen-home">
+      <div class="home-wrap">
+        <header class="brand">
+          <div class="brand-icon" aria-hidden="true">🎨✏️</div>
+          <h1>그림 전달 게임</h1>
+          <p class="sub">그리고, 맞히고, 또 그리고! 마지막에 웃음 폭발</p>
+        </header>
+
+        <div class="card">
+          <label class="field">
+            <span>내 이름</span>
+            <input id="inp-name" type="text" maxlength="10" placeholder="예: 민준" autocomplete="nickname" enterkeyhint="done" />
+          </label>
+        </div>
+
+        <div class="home-actions">
+          <div class="card">
+            <h2>방 만들기</h2>
+            <p class="hint">내 기기가 방장(호스트)이 돼요</p>
+            <button class="btn primary big" id="btn-create">🏠 새 방 만들기</button>
+          </div>
+          <div class="card">
+            <h2>방 참여하기</h2>
+            <label class="field">
+              <span>참여 코드</span>
+              <input id="inp-code" class="code-input" type="text" maxlength="4" placeholder="ABCD" autocapitalize="characters" autocomplete="off" spellcheck="false" enterkeyhint="go" />
+            </label>
+            <button class="btn secondary big" id="btn-join">🚪 참여하기</button>
+          </div>
+        </div>
+        <p class="hint center" id="cfg-warning" hidden>⚠️ <b>js/firebase-config.js</b>에 Firebase 설정을 입력해 주세요.</p>
+      </div>
+    </section>
+
+    <!-- ===== 대기실 ===== -->
+    <section class="screen" id="screen-lobby">
+      <header class="topbar">
+        <button class="btn ghost small" id="btn-leave">← 나가기</button>
+        <div class="topbar-title">대기실</div>
+        <div class="topbar-right"><span class="badge" id="lobby-count">0명</span></div>
+      </header>
+      <div class="lobby-grid scroll">
+        <div class="card join-card">
+          <div class="join-label">참여 코드</div>
+          <div class="room-code" id="lobby-code">----</div>
+          <div class="qr" id="lobby-qr" aria-label="참여 QR 코드"></div>
+          <div class="row gap">
+            <button class="btn ghost small" id="btn-copy">🔗 링크 복사</button>
+            <button class="btn ghost small" id="btn-share">📤 공유</button>
+          </div>
+        </div>
+
+        <div class="lobby-side">
+          <div class="card">
+            <h2>참가자</h2>
+            <ul class="player-list" id="lobby-players"></ul>
+          </div>
+
+          <div class="card" id="lobby-settings">
+            <h2>게임 설정</h2>
+            <div class="setting">
+              <div class="setting-label">난이도</div>
+              <div class="seg" id="seg-difficulty" role="radiogroup">
+                <button data-v="easy" role="radio">하 <small>쉬움</small></button>
+                <button data-v="normal" role="radio">중 <small>보통</small></button>
+                <button data-v="hard" role="radio">상 <small>어려움</small></button>
+              </div>
+            </div>
+            <div class="setting">
+              <div class="setting-label">그리기 시간</div>
+              <div class="seg" id="seg-drawtime" role="radiogroup">
+                <button data-v="60">60초</button>
+                <button data-v="90">90초</button>
+                <button data-v="120">120초</button>
+                <button data-v="0">무제한</button>
+              </div>
+            </div>
+            <div class="setting">
+              <div class="setting-label">맞히기 시간</div>
+              <div class="seg" id="seg-guesstime" role="radiogroup">
+                <button data-v="30">30초</button>
+                <button data-v="45">45초</button>
+                <button data-v="60">60초</button>
+                <button data-v="0">무제한</button>
+              </div>
+            </div>
+          </div>
+          <p class="hint center" id="lobby-wait-msg">방장이 게임을 시작할 때까지 기다려 주세요…</p>
+        </div>
+      </div>
+      <footer class="bottombar" id="lobby-host-bar">
+        <button class="btn primary big full" id="btn-start">게임 시작!</button>
+      </footer>
+    </section>
+
+    <!-- ===== 제시어 고르기 ===== -->
+    <section class="screen" id="screen-choose">
+      <header class="topbar">
+        <div class="topbar-title">제시어 고르기</div>
+        <div class="topbar-right"><span class="timer" data-timer></span></div>
+      </header>
+      <div class="center-wrap scroll">
+        <p class="lead">그릴 제시어를 하나 골라 주세요 🤫<br /><small>다른 사람에게 보여주면 안 돼요!</small></p>
+        <div class="choices" id="choose-list"></div>
+      </div>
+    </section>
+
+    <!-- ===== 그리기 ===== -->
+    <section class="screen" id="screen-draw">
+      <header class="topbar">
+        <div class="round-info" id="draw-round">1 / 5</div>
+        <div class="prompt">
+          <span class="prompt-label">이걸 그려요</span>
+          <span class="prompt-word" id="draw-word">-</span>
+        </div>
+        <div class="topbar-right"><span class="timer" data-timer></span></div>
+      </header>
+      <div class="draw-layout">
+        <div class="canvas-area">
+          <canvas id="pad" class="pad" aria-label="그림판"></canvas>
+        </div>
+        <div class="toolbar" id="toolbar">
+          <div class="palette" id="palette"></div>
+          <div class="tool-group sizes" id="sizes">
+            <button data-size="4" aria-label="가는 펜"><i style="--d:6px"></i></button>
+            <button data-size="10" aria-label="중간 펜"><i style="--d:12px"></i></button>
+            <button data-size="22" aria-label="굵은 펜"><i style="--d:20px"></i></button>
+          </div>
+          <div class="tool-group actions">
+            <button id="tool-eraser" aria-label="지우개" title="지우개">🧽</button>
+            <button id="tool-undo" aria-label="되돌리기" title="되돌리기">↩️</button>
+            <button id="tool-clear" aria-label="전체 지우기" title="전체 지우기">🗑️</button>
+          </div>
+          <button class="btn primary submit-btn" id="btn-draw-done">다 그렸어요 ✔</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===== 맞히기 ===== -->
+    <section class="screen" id="screen-guess">
+      <header class="topbar">
+        <div class="round-info" id="guess-round">2 / 5</div>
+        <div class="prompt"><span class="prompt-label">무엇을 그린 걸까요?</span></div>
+        <div class="topbar-right"><span class="timer" data-timer></span></div>
+      </header>
+      <div class="guess-layout">
+        <div class="canvas-area">
+          <img id="guess-img" class="pad" alt="앞사람의 그림" />
+          <div class="empty-drawing" id="guess-empty" hidden>앞사람이 그림을 못 그렸어요 😅<br />상상해서 아무거나 적어 주세요!</div>
+        </div>
+        <form class="guess-form" id="guess-form" autocomplete="off">
+          <input id="inp-guess" type="text" maxlength="30" placeholder="정답을 적어 주세요" enterkeyhint="send" />
+          <button class="btn primary" type="submit">제출 ✔</button>
+        </form>
+      </div>
+    </section>
+
+    <!-- ===== 기다리기 ===== -->
+    <section class="screen" id="screen-wait">
+      <header class="topbar">
+        <div class="round-info" id="wait-round"></div>
+        <div class="topbar-title">잠깐만요!</div>
+        <div class="topbar-right"><span class="timer" data-timer></span></div>
+      </header>
+      <div class="center-wrap scroll">
+        <div class="wait-anim" aria-hidden="true">⏳</div>
+        <p class="lead">다른 친구들을 기다리는 중…</p>
+        <div class="progress"><div class="progress-bar" id="wait-bar"></div></div>
+        <ul class="done-list" id="wait-list"></ul>
+        <button class="btn ghost" id="btn-force" hidden>⏭ 기다리지 않고 다음으로</button>
+      </div>
+    </section>
+
+    <!-- ===== 결과 ===== -->
+    <section class="screen" id="screen-reveal">
+      <header class="topbar">
+        <div class="topbar-title">결과 보기</div>
+        <div class="topbar-right"><span class="badge" id="reveal-pos"></span></div>
+      </header>
+      <nav class="book-tabs" id="book-tabs" aria-label="스케치북 목록"></nav>
+      <div class="reveal-scroll scroll" id="reveal-scroll">
+        <div class="reveal-list" id="reveal-list"></div>
+      </div>
+      <footer class="bottombar">
+        <div class="row gap full" id="reveal-host-ctl">
+          <button class="btn ghost" id="btn-rev-prev">◀ 이전</button>
+          <button class="btn primary grow" id="btn-rev-next">다음 ▶</button>
+        </div>
+        <p class="hint center" id="reveal-guest-msg">방장이 한 장씩 넘겨요 👀</p>
+        <div class="row gap full" id="reveal-end-ctl" hidden>
+          <button class="btn secondary grow" id="btn-again">🔁 한 판 더!</button>
+          <button class="btn ghost grow" id="btn-home">🏠 처음으로</button>
+        </div>
+      </footer>
+    </section>
+
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  <div class="loading" id="loading" hidden><div class="spinner"></div></div>
+
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>

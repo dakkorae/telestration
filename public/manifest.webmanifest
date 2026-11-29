@@ -1,0 +1,10 @@
+{
+  "name": "그림 전달 게임",
+  "short_name": "그림전달",
+  "start_url": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#fff6dc",
+  "theme_color": "#ffcf4a",
+  "lang": "ko"
+}
