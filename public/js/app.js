@@ -272,24 +272,27 @@ function myTask() {
 }
 
 // 그릴 문장 찾기: 바로 앞 추측(없으면 그 전 추측… 처음 제시어)
+// → { text, by, kind: 'guess' | 'word' } — by는 그 문장을 쓴 사람(제시어면 스케치북 주인)
 function promptText(b, r) {
   const pages = S.pages?.[b];
+  const owner = S.books?.[b]?.owner;
   for (let k = r - 1; k >= 0; k--) {
     const pg = pages?.[k];
     if (!pg) return undefined; // 아직 동기화 전
-    if (k === 0) return pg.word || S.books?.[b]?.candidates?.[0];
-    if (pg.type === 'guess' && !pg.placeholder) return pg.text;
+    if (k === 0) return { text: pg.word || S.books?.[b]?.candidates?.[0], by: owner, kind: 'word' };
+    if (pg.type === 'guess' && !pg.placeholder) return { text: pg.text, by: pg.by, kind: 'guess' };
   }
-  return S.books?.[b]?.candidates?.[0];
+  return { text: S.books?.[b]?.candidates?.[0], by: owner, kind: 'word' };
 }
 
 // 맞힐 그림 찾기: 바로 앞 그림(비어 있으면 그 전 그림)
+// → { data, by } / 그릴 그림이 하나도 없으면 null / 동기화 전이면 undefined
 function promptImage(b, r) {
   const pages = S.pages?.[b];
   if (!pages?.[r - 1]) return undefined;
   for (let k = r - 1; k >= 0; k -= 2) {
     const pg = pages[k];
-    if (pg?.type === 'draw' && pg.data) return pg.data;
+    if (pg?.type === 'draw' && pg.data) return { data: pg.data, by: pg.by };
   }
   return null;
 }
@@ -520,16 +523,20 @@ function renderPlaying() {
       show('choose');
       return;
     }
-    const word = t.r === 0 ? S.chosenWord : promptText(t.b, t.r);
+    const src = t.r === 0 ? { text: S.chosenWord, kind: 'mine' } : promptText(t.b, t.r);
     $('#draw-round').textContent = roundLabel;
-    $('#draw-word').textContent = word ?? '불러오는 중…';
+    $('#draw-word').textContent = src?.text ?? '불러오는 중…';
+    $('#draw-from').innerHTML = !src || src.kind === 'mine' ? '이걸 그려요'
+      : `${avatar(src.by)}<span><b>${esc(playerName(src.by))}</b>의 ${src.kind === 'word' ? '제시어를' : '답을'} 그려요</span>`;
     $('#btn-draw-done').disabled = S.submitting;
     show('draw');
   } else {
     const img = promptImage(t.b, t.r);
     $('#guess-round').textContent = roundLabel;
+    $('#guess-from').innerHTML = img ? `${avatar(img.by)}<span><b>${esc(playerName(img.by))}</b>의 그림</span>` : '';
+    $('#guess-from').hidden = !img;
     const el = $('#guess-img');
-    if (img) { if (el.src !== img) el.src = img; el.hidden = false; $('#guess-empty').hidden = true; }
+    if (img) { if (el.src !== img.data) el.src = img.data; el.hidden = false; $('#guess-empty').hidden = true; }
     else if (img === null) { el.hidden = true; $('#guess-empty').hidden = false; }
     else { el.hidden = true; $('#guess-empty').hidden = true; }
     const wasHidden = !$('#screen-guess').classList.contains('active');

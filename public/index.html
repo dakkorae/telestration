@@ -137,7 +137,7 @@
       <header class="topbar">
         <div class="chip round-info" id="draw-round">1 / 5</div>
         <div class="prompt">
-          <span class="prompt-label">이걸 그려요</span>
+          <span class="prompt-from" id="draw-from">이걸 그려요</span>
           <span class="prompt-word" id="draw-word">-</span>
         </div>
         <div class="topbar-right"><span class="timer" data-timer></span></div>
@@ -172,7 +172,10 @@
     <section class="screen" id="screen-guess">
       <header class="topbar">
         <div class="chip round-info" id="guess-round">2 / 5</div>
-        <div class="prompt"><span class="prompt-word small">무엇을 그린 걸까요?</span></div>
+        <div class="prompt">
+          <span class="prompt-from" id="guess-from" hidden></span>
+          <span class="prompt-word small">무엇을 그린 걸까요?</span>
+        </div>
         <div class="topbar-right"><span class="timer" data-timer></span></div>
       </header>
       <div class="guess-layout">
