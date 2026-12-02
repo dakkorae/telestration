@@ -65,7 +65,7 @@ async function initFirebase() {
   onValue(ref(db, '.info/serverTimeOffset'), (s) => { S.offset = s.val() || 0; });
 }
 
-const roomRef = (path = '') => ref(db, `rooms/${S.code}${path ? '/' + path : ''}`);
+const roomRef = (path = '') => ref(db, `telestration/rooms/${S.code}${path ? '/' + path : ''}`);
 const now = () => Date.now() + S.offset;
 
 /* ------------------------------------------------------------------ */
@@ -123,7 +123,7 @@ async function createRoom() {
     for (let i = 0; i < 10 && !code; i++) {
       const c = Array.from({ length: 4 }, () => CODE_CHARS[Math.floor(Math.random() * CODE_CHARS.length)]).join('');
       try {
-        const res = await runTransaction(ref(db, `rooms/${c}/meta`), (cur) => (cur ? undefined : {
+        const res = await runTransaction(ref(db, `telestration/rooms/${c}/meta`), (cur) => (cur ? undefined : {
           hostId: S.uid, status: 'lobby', createdAt: Date.now(),
           settings: { difficulty: 'normal', drawTime: 90, guessTime: 45 },
         }));
@@ -147,9 +147,9 @@ async function joinRoom(codeArg) {
   if (!/^[A-Z]{4}$/.test(code)) { toast('참여 코드 4글자를 확인해 주세요'); return; }
   loading(true);
   try {
-    const metaSnap = await get(ref(db, `rooms/${code}/meta`));
+    const metaSnap = await get(ref(db, `telestration/rooms/${code}/meta`));
     if (!metaSnap.exists()) { toast('방을 찾을 수 없어요'); return; }
-    const playersSnap = await get(ref(db, `rooms/${code}/players`));
+    const playersSnap = await get(ref(db, `telestration/rooms/${code}/players`));
     const players = playersSnap.val() || {};
     const already = !!players[S.uid];
     if (!already && metaSnap.val().status !== 'lobby') { toast('이미 게임이 시작된 방이에요'); return; }
@@ -739,7 +739,7 @@ async function boot() {
     await initFirebase();
     if (code) {
       // 새로고침 등으로 다시 들어온 경우 자동 복귀
-      const me = await get(ref(db, `rooms/${code}/players/${S.uid}`));
+      const me = await get(ref(db, `telestration/rooms/${code}/players/${S.uid}`));
       if (me.exists()) { S.code = code; enterRoom(code); }
       else if (!$('#inp-name').value) $('#inp-name').focus();
     }

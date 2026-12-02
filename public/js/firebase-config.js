@@ -5,13 +5,13 @@
 //  (웹 apiKey는 공개돼도 괜찮은 값입니다. 보안은 database.rules.json이 담당합니다.)
 // =============================================================
 export const firebaseConfig = {
-  apiKey: 'AIzaSyDZwg5vqCYArs6uf60WJduVz9_NmmPDF9k',
-  authDomain: 'telestration-47405.firebaseapp.com',
-  databaseURL: 'https://telestration-47405-default-rtdb.asia-southeast1.firebasedatabase.app',
-  projectId: 'telestration-47405',
-  storageBucket: 'telestration-47405.firebasestorage.app',
-  messagingSenderId: '320955118789',
-  appId: '1:320955118789:web:7319bf17386836a6d62cac',
+  apiKey: 'AIzaSyDSQvuHwmLAqWNlJDzms4LUCxeUWEAONnA',
+  authDomain: 'mahe-for-mobile.firebaseapp.com',
+  databaseURL: 'https://mahe-for-mobile-default-rtdb.asia-southeast1.firebasedatabase.app',
+  projectId: 'mahe-for-mobile',
+  storageBucket: 'mahe-for-mobile.firebasestorage.app',
+  messagingSenderId: '1082395378458',
+  appId: '1:1082395378458:web:505d748f68bbbd9623e2a3',
 };
 
 // 로컬 에뮬레이터 테스트용: 주소 뒤에 ?emu 를 붙이면 에뮬레이터에 연결됩니다.

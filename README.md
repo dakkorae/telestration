@@ -106,3 +106,5 @@ rooms/{CODE}/
 - 결과 스케치북을 한 장 이미지로 저장/공유
 - 호스트 연결이 끊기면 다른 사람에게 방장 넘기기
 - TV/프로젝터용 "관전 화면" 모드
+
+> **2026-12 서버 통합:** 이 게임은 이제 Firebase 프로젝트 `mahe-for-mobile`(표시 이름: mobile board game)의 `telestration/rooms` 경로를 씁니다. 데이터베이스 보안 규칙은 여러 게임이 함께 쓰므로 `dakkorae/mahe` 저장소의 `database.rules.json`에서만 관리합니다.

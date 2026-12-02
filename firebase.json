@@ -1,9 +1,5 @@
 {
-  "database": {
-    "rules": "database.rules.json"
-  },
   "hosting": {
-    "site": "telestration-47405",
     "public": "public",
     "ignore": [
       "firebase.json",
